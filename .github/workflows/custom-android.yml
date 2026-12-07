@@ -1,0 +1,106 @@
+name: Custom Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish signed APK to GitHub Releases
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/custom-android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 21
+      - working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run gym regression tests
+        working-directory: frontend
+        run: npx vitest run src/lib/gym-attendance.test.js src/lib/gym-inventory.test.js
+      - name: Full frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Compile mobile bundle
+        working-directory: frontend
+        run: npm run build:mobile
+      - name: Android tests and APK
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon testSideloadDebugUnitTest assembleSideloadRelease
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: unsigned-android
+          path: frontend/android/app/build/outputs/apk/sideload/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: unsigned-android
+          path: unsigned
+      - name: Sign and verify
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_B64:?Missing signing secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing signing password}"
+          : "${ANDROID_KEY_ALIAS:?Missing key alias}"
+          version=$(node -p "require('./frontend/package.json').version")
+          buildtools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          key="$RUNNER_TEMP/opengym-release.jks"
+          trap 'rm -f "$key" "$RUNNER_TEMP/aligned.apk"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$key"
+          chmod 600 "$key"
+          mkdir -p release
+          apk="openGym-$version.apk"
+          "$buildtools/zipalign" -f -p 4 unsigned/*-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$buildtools/apksigner" sign --ks "$key" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --out "release/$apk" "$RUNNER_TEMP/aligned.apk"
+          "$buildtools/apksigner" verify --print-certs "release/$apk"
+          rm -f "release/$apk.idsig"
+          (cd release && sha256sum "$apk" > "$apk.sha256")
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./frontend/package.json').version")
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; increase the app version before publishing."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists; choose a new version."
+            exit 1
+          fi
+          gh release create "$tag" release/*.apk release/*.sha256 --target "$GITHUB_SHA" --title "openGym $version" --notes "Personal openGym Android build. Signed APK and SHA-256 checksum."

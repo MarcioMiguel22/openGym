@@ -1,5 +1,11 @@
 // Portuguese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  'Gym attendance': 'Presenças no ginásio',
+  'Inside the gym': 'Dentro do ginásio',
+  'Outside the gym': 'Fora do ginásio',
+  'Register entry': 'Registar entrada',
+  'Register exit': 'Registar saída',
+  'No visits yet': 'Ainda sem presenças',
   'Confirm': 'Confirmar',
   'Cancel': 'Cancelar',
   'Press back again to exit': 'Prima novamente para sair',

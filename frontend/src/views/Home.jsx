@@ -174,6 +174,7 @@ export default function Home() {
             <div>
               <div className="lbl2">{t('At the gym')}</div>
               <div className="ttl">{t('Check in')}</div>
+              {(S.gymVisits || []).some(v => v?.exitedAt == null && Number.isFinite(v?.enteredAt)) && <div className="muted small" style={{ color: 'var(--green)' }}>{t('Inside the gym')}</div>}
             </div>
           </div>
           <Icon name="chevronRight" className="chev" />

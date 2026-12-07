@@ -131,6 +131,7 @@ export function stateMediaRefs(state) {
   }
   // Progress photos filed under a day rather than a workout (lib/day-photos.js, #557).
   if (isObj(state.dayPhotos)) for (const e of Object.values(state.dayPhotos)) if (isObj(e) && isObj(e.m)) out.push(e.m)
+  for (const i of Array.isArray(state.gymInventory) ? state.gymInventory : []) if (isObj(i) && isObj(i.media)) out.push(i.media)
   return out
 }
 

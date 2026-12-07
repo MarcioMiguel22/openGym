@@ -81,8 +81,10 @@ const CHECK_MIN_MS = 3000    // rev checks closer together than this are the sam
 const POLL_MS = 30000        // while the app is open and signed in, ask the server for its revision this often
 const AUTO_BACKUP_SOON_MS = 2000   // several photos picked at once make one backup
 // Whether `next` has a workout photo or video that `prev` had on none of its workouts.
-const workoutMediaHashes = S => (Array.isArray(S?.workouts) ? S.workouts : [])
-  .flatMap(w => (Array.isArray(w?.media) ? w.media.map(m => m?.hash).filter(h => typeof h === 'string' && h) : []))
+const workoutMediaHashes = S => [
+  ...(Array.isArray(S?.workouts) ? S.workouts : []).flatMap(w => (Array.isArray(w?.media) ? w.media.map(m => m?.hash).filter(h => typeof h === 'string' && h) : [])),
+  ...(Array.isArray(S?.gymInventory) ? S.gymInventory : []).map(i => i?.media?.hash).filter(h => typeof h === 'string' && h),
+]
 const gainedWorkoutMedia = (prev, next) => {
   const had = new Set(workoutMediaHashes(prev))
   return workoutMediaHashes(next).some(h => !had.has(h))
@@ -200,6 +202,8 @@ export const DEF = {
   gymCards: [],
   // Personal attendance, independent of QR cards and completed workouts.
   gymVisits: [],
+  // Personal belongings in the gym bag and locker; photos use private MediaRefs.
+  gymInventory: [],
   // The card the check-in screen last settled on, so it reopens where you left it (handy when
   // you have more than one gym). Holds a gymCards id, or null before any card exists / is chosen;
   // a stale id (card since removed) is simply ignored by the view.
@@ -345,7 +349,7 @@ function loadState() {
 // weigh-ins and custom exercises. A custom exercise is all a new guest may have made — with its
 // photo or video, which the server counts as unreferenced until the state that names it lands —
 // so a profile created from such a copy takes it at once, like one holding a workout.
-const hasData = st => !!((st.workouts || []).length || (st.routines || []).length || (st.bodyweight || []).length || (st.customEx || []).length || (st.measurements || []).length || (st.gymVisits || []).length || Object.values(st.exAliases || {}).some(v => Array.isArray(v) && v.length))
+const hasData = st => !!((st.workouts || []).length || (st.routines || []).length || (st.bodyweight || []).length || (st.customEx || []).length || (st.measurements || []).length || (st.gymVisits || []).length || (st.gymInventory || []).length || Object.values(st.exAliases || {}).some(v => Array.isArray(v) && v.length))
 
 // Decide whether a pulled account state may replace the local saved state. A local active workout
 // is deliberately carried forward: the server stores completed/saved state, while the in-progress

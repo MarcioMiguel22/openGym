@@ -5,6 +5,7 @@ import { useUI } from '../store/useUI.js'
 import { uid } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import GymAttendance from '../components/GymAttendance.jsx'
+import GymInventory from '../components/GymInventory.jsx'
 import { canRenderFmt } from '../lib/qr.js'
 import { scanCode, importCodeFromImage } from '../lib/scan.js'
 import { MOBILE } from '../lib/mobile.js'
@@ -79,6 +80,7 @@ export default function CheckIn() {
     </div>
 
     <GymAttendance card={cards[active] || null} />
+    <GymInventory />
 
     <div className="ci-rail" ref={railRef} onScroll={onScroll}>
       {cards.map((card, i) => <CardFace

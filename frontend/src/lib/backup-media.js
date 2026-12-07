@@ -57,6 +57,11 @@ export function sanitizeCustomMedia(state) {
     const list = workoutMediaOf(w, Infinity)
     if (list.length) w.media = list; else delete w.media
   }
+  for (const i of Array.isArray(state?.gymInventory) ? state.gymInventory : []) {
+    if (!i || typeof i !== 'object' || !('media' in i)) continue
+    const m = normalizeMediaRef(i.media)
+    i.media = m?.kind === 'image' ? m : null
+  }
   return state
 }
 

@@ -85,7 +85,7 @@ export function mediaLimits(env = process.env) {
 // `days: true`: it keeps the files of progress photos filed under a day (`dayPhotos`, a photo for
 // a day without a workout, #557) too. An older server would sweep those, so the app files a photo
 // under a day only where this says so.
-export const mediaConfig = l => ({ imageMB: l.imageMB, gifMB: l.gifMB, videoMB: l.videoMB, videoSec: l.videoSec, quotaMB: l.quotaMB, workouts: true, days: true });
+export const mediaConfig = l => ({ imageMB: l.imageMB, gifMB: l.gifMB, videoMB: l.videoMB, videoSec: l.videoSec, quotaMB: l.quotaMB, workouts: true, days: true, inventory: true });
 
 /* ---------------------------------------------------------------- errors */
 
@@ -306,6 +306,7 @@ export function referencedHashes(state) {
   // Progress photos filed under a day rather than a workout (frontend lib/day-photos.js):
   // dayPhotos[<hash>] = { d, m, _ts }, a cleared one only { _ts }.
   if (isObj(state.dayPhotos)) for (const e of Object.values(state.dayPhotos)) if (isObj(e) && isObj(e.m)) ref(e.m);
+  for (const i of Array.isArray(state.gymInventory) ? state.gymInventory : []) if (isObj(i) && isObj(i.media)) ref(i.media);
   return out;
 }
 

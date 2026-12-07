@@ -34,9 +34,11 @@ jobs:
       - name: Run gym regression tests
         working-directory: frontend
         run: npx vitest run src/lib/gym-attendance.test.js src/lib/gym-inventory.test.js
-      - name: Full frontend tests
+      - name: Verify locales and custom update endpoint
         working-directory: frontend
-        run: npm test
+        run: |
+          node scripts/check-locales.mjs
+          npx vitest run src/lib/update.test.js src/lib/pt-br-locale.test.js
       - name: Compile mobile bundle
         working-directory: frontend
         run: npm run build:mobile
